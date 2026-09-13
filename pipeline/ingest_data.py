@@ -1,28 +1,14 @@
 #!/usr/bin/env python
 # coding: utf-8
 
-# In[1]:
 
 
 import pandas as pd
 from sqlalchemy import create_engine
 from tqdm.auto import tqdm
 
-pg_user = 'root'
-pg_pass = 'root'
-pg_host = 'localhost'
-pg_port = 5432
-pg_db = 'ny_taxi'
-
-year = 2021
-month = 1
 
 
-# In[2]:
-
-
-prefix = 'https://github.com/DataTalksClub/nyc-tlc-data/releases/download/yellow/'
-url = f'{prefix}yellow_tripdata_{year}-{month:02d}.csv.gz'
 dtype = {
     "VendorID": "Int64",
     "passenger_count": "Int64",
@@ -47,127 +33,59 @@ parse_dates = [
     "tpep_dropoff_datetime"
 ]
 
-df = pd.read_csv(
-    prefix + 'yellow_tripdata_2021-01.csv.gz',
-    dtype=dtype,
-    parse_dates=parse_dates
-)
-
-
-# In[3]:
-
-
-df.head()
-
-
-# In[4]:
-
-
-len(df)
-
-
-# In[5]:
-
-
-df['tpep_pickup_datetime']
-
-
-# In[4]:
 
 
 
 
-get_ipython().system('uv remove sqlalchemy')
+def run():
+    
+    pg_user = 'root'
+    pg_pass = 'root'
+    pg_host = 'localhost'
+    pg_port = 5432
+    pg_db = 'ny_taxi'
 
-
-# In[5]:
-
-
-get_ipython().system('uv add sqlalchemy psycopg2-binary')
-
-
-# In[6]:
-
-
-# connect to database
-
-engine = create_engine(f'postgresql://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/{pg_db}')
-
-
-# In[7]:
-
-
-df.head(0)
-
-
-# In[8]:
-
-
-#GET DDL Schema
-print(pd.io.sql.get_schema(df, name='yellow_taxi_data', con=engine))
-
-
-# In[9]:
-
-
-df.head()
-
-
-# In[10]:
-
-
-df.head(0).to_sql(name='yellow_taxi_data', con=engine, if_exists='replace')
+    year = 2021
+    month = 1
+    chunksize = 100000
+    target_table = 'yellow_taxi_data'
+    prefix = 'https://github.com/DataTalksClub/nyc-tlc-data/releases/download/yellow/'
+    url = f'{prefix}yellow_tripdata_{year}-{month:02d}.csv.gz'
+    
+    # connect to database
+    engine = create_engine(f'postgresql://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/{pg_db}')
 
 
 # We can't insert all 1.3 million features into the dataset, it will take far too long. SO we will do it in chunks of 100K
 
-# In[11]:
-
-
-df_iter = pd.read_csv(
-    prefix + 'yellow_tripdata_2021-01.csv.gz',
-    dtype=dtype,
-    parse_dates=parse_dates,
-    iterator=True,
-    chunksize=100000
-)
-
-
-# In[31]:
-
-
-# TQDM allows you to see the progress of the data being inserted
-get_ipython().system('uv add tqdm')
-
-
-# In[12]:
-
-
-
-
-
-# In[13]:
-
-
-df_iter = pd.read_csv(
-    prefix + 'yellow_tripdata_2021-01.csv.gz',
-    dtype=dtype,
-    parse_dates=parse_dates,
-    iterator=True,
-    chunksize=100000
-)
-
-for df_chunk in tqdm(df_iter):
-    df_chunk.to_sql(
-    name="yellow_taxi_data",
-    con=engine,
-    if_exists="append",
+    df_iter = pd.read_csv(
+        url,
+        dtype=dtype,
+        parse_dates=parse_dates,
+        iterator=True,
+        chunksize=chunksize
     )
-    print("Inserted chunk:", len(df_chunk))
+    
+    first = True
+
+    for df_chunk in tqdm(df_iter):
+        if first:
+            df_chunk.head(0).to_sql(
+                name=target_table, 
+                con=engine, 
+                if_exists='replace'
+                )
+            first = False
+            
+        df_chunk.to_sql(
+        name=target_table,
+        con=engine,
+        if_exists="append",
+        )
+        # print("Inserted chunk:", len(df_chunk))
 
 
-# In[ ]:
-
-
+if __name__ == '__main__':
+    run()
 
 
