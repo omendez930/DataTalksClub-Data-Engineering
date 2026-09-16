@@ -12,11 +12,11 @@ COPY pyproject.toml .python-version uv.lock README.md ./
 
 COPY src/ ./src/
 
-COPY pipeline.py .
+COPY ingest_data.py .
 
 RUN uv sync --locked
 
 
 
 
-ENTRYPOINT [ "python", "pipeline.py" ]
+ENTRYPOINT [ "python", "ingest_data.py" ]
